@@ -2,679 +2,617 @@
 
 ###### This is the detailed Minecraft Java Arguments guide and is a part of the overarching Minecraft Performance Guide
 
-<br>
+# Minecraft Java Arguments
 
-Minecraft Java Arguments
-======
+This guide covers which Java version to use for Minecraft, which garbage collector to pick, and which Java Virtual Machine (JVM) arguments to run. It applies to both modded and vanilla Minecraft, on clients and servers.
 
-This repository serves the purpose of having an updated list of Java Arguments for Minecraft. Testing has been conducted for both Modded Minecraft and Vanilla Minecraft.
+> [!NOTE]
+> These arguments mainly reduce stutters caused by garbage collection. Depending on your system, average Frames Per Second (FPS) and Ticks Per Second (TPS) may only change a little. They can also increase memory and CPU usage, which is not necessarily a bad thing.
 
-This guide will be a more in-depth version of the general guide in the Minecraft Performance Guide.
+## Contents
 
-This guide contains information about different types of Java Runtime Environments's (JREs) and the Java Virtual Machine (JVM) arguments for each of them.
+- [Quick Start](#quick-start)
+- [Minecraft Version and Java Version](#minecraft-version-and-java-version)
+- [Choosing a Java Runtime](#choosing-a-java-runtime)
+- [Launchers](#launchers)
+  - [Prism Launcher](#prism-launcher)
+  - [CurseForge](#curseforge)
+  - [Modrinth App](#modrinth-app)
+- [Memory Allocation](#memory-allocation)
+- [Garbage Collection](#garbage-collection)
+  - [ZGC](#zgc)
+  - [G1GC](#g1gc)
+  - [Shenandoah](#shenandoah)
+  - [Garbage Collection Threading](#garbage-collection-threading)
+- [GraalVM](#graalvm)
+- [Base Flags](#base-flags)
+- [Finding Lag and Performance Mods](#finding-lag-and-performance-mods)
+- [Other Performance Tips](#other-performance-tips)
+- [Frequently Asked Questions](#frequently-asked-questions)
+- [Flag Explanations](#flag-explanations)
+- [Benchmarks](#benchmarks)
 
-<br>
+## Quick Start
 
-Disclaimer
-======
+1. Find your Java version in the table below.
+2. Copy the matching flags into your launcher or server start script.
+3. Change `8G` to the amount of memory you want. If your launcher has its own memory setting, delete `-Xmx8G -Xms8G` and use that setting instead.
 
-It is possible depending on the system for these arguments to only minimally provide Ticks Per Second (TPS) and Frames Per Second (FPS) gains.
+| Minecraft version | Java version | Flags |
+| --- | --- | --- |
+| 26.1 and newer | 25 | [Java 25](#java-25) |
+| 1.20.5 to 1.21.11 | 21, or 25 if your mods allow it | [Java 21](#java-21) |
+| 1.16.5 to 1.20.4 | 17 | [Java 17](#java-17) |
+| Older than 1.16.5 | 8 | [Java 8](#java-8) |
 
-The purpose of these tweaks are to reduce stutters on the client as a result of garbage collection and other JVM issues which can be fixed through JVM arguments, however, significant server stutters will also be reduced as a result of these arguments if they are in-use on the server.
+> [!IMPORTANT]
+> Flags are tied to a Java version. Java refuses to start when it is given a flag that it does not know, so do not copy flags from one Java version to another.
 
-It is also possible as a result of the usage of these arguments to increase Random Access Memory (RAM) and Central Processing Unit (CPU) usage, which is not necessarily a negative aspect.
+### Java 25
 
-<br>
+```text
+-Xmx8G -Xms8G -XX:+UseZGC -XX:+UseCompactObjectHeaders -XX:+AlwaysPreTouch -XX:+UseStringDeduplication
+```
 
-Second Disclaimer:
+### Java 21
 
-This guide mentions NeoForge, NeoForge is intended to fully replace Forge. The full development team of Forge, minus 1 person forked Forge and created NeoForge. For future developmental purposes, NeoForge will be the new modloader.
+```text
+-Xmx8G -Xms8G -XX:+UseZGC -XX:+ZGenerational -XX:+AlwaysPreTouch -XX:+UseStringDeduplication
+```
 
-<br>
+### Java 17
 
-Mod lag
-======
+```text
+-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseG1GC -XX:MaxGCPauseMillis=37 -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=3 -XX:G1HeapWastePercent=20 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:GCTimeRatio=99
+```
 
-Since the purpose of this is not to necessarily fix TPS or FPS issues caused by mods I would recommend looking at these two mods in order to help diagnose your lag issues:
+### Java 8
 
-[Spark - Curseforge](https://www.curseforge.com/minecraft/mc-mods/spark) >=1.12.2
+```text
+-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+ParallelRefProcEnabled -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:+PerfDisableSharedMem -XX:+AggressiveOpts -XX:+UseFastAccessorMethods -XX:MaxInlineLevel=15 -XX:MaxVectorSize=32 -XX:+UseCompressedOops -XX:ThreadPriorityPolicy=1 -XX:+UseNUMA -XX:+UseDynamicNumberOfGCThreads -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=350M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseFPUForSpilling -Dgraal.CompilerConfiguration=community -XX:+UseG1GC -XX:MaxGCPauseMillis=37 -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=3 -XX:G1HeapWastePercent=20 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:GCTimeRatio=99
+```
 
-[Spark - Modrinth](https://modrinth.com/mod/spark?hl=en-US) >=1.12.2
+> [!TIP]
+> Low on memory, or running a CPU with few cores? Use [G1GC](#g1gc) instead of ZGC. ZGC needs more of both.
 
-or
+## Minecraft Version and Java Version
 
-(Observable is an updated version of LagGoggles)
+| Minecraft version | Java shipped with the game | Newer Java that can work |
+| --- | --- | --- |
+| 26.1 and newer | 25 | |
+| 1.20.5 to 1.21.11 | 21 | 25, unofficially |
+| 1.18 to 1.20.4 | 17 | 21, depending on the modpack |
+| 1.17 | 16 | 17 |
+| 1.16.5 | 8 | 17. Most 1.16.5 mods work with it. Go back to Java 8 if yours do not. |
+| 1.7.10 to 1.16.4 | 8 | Only with special loaders or packs, see below |
+| Older than 1.7.10 | 8 | You may need to go down to Java 7, for example on 1.6.4 |
 
-[Observable - Curseforge](https://www.curseforge.com/minecraft/mc-mods/observable) >=1.16.5
+### Java 25 on older versions
 
-[Observable - Modrinth](https://modrinth.com/mod/observable) >=1.16.5
+Java 25 is only required from 26.1 onward, but it runs in more places than that.
 
-or
+- **1.20.5 to 1.21.11** ship with Java 21. Current NeoForge and Fabric versions can read Java 25 classes, and [players report](https://github.com/FTBTeam/FTB-App/issues/1334) that most 1.21 packs run on Java 25. Neither Mojang nor the loaders promise support for it.
+- **GT New Horizons (1.7.10)** [recommends Java 25](https://wiki.gtnewhorizons.com/wiki/Installing_and_Migrating) from pack version 2.8 onward. Use Java 17 to 21 for older releases of the pack.
+- **Cleanroom (1.12.2)** [requires Java 25](https://github.com/CleanroomMC/Cleanroom).
 
-[LagGoggles - Curseforge](https://www.curseforge.com/minecraft/mc-mods/laggoggles) 1.10.2, 1.12.2
+> [!WARNING]
+> A single mod can still break on a newer Java version than the one the game ships with. Back up your world first, and go back to the shipped version if the game crashes on startup.
 
-<br>
+> [!NOTE]
+> Your launcher may ask for a different Java version. CurseForge and Prism ask for Java 8 on Minecraft 1.16.X, although most 1.16.5 mods are compatible with Java 17.
 
-### World Pregen
+## Choosing a Java Runtime
 
-I also highly recommend pregenerating your world as this will greatly help with memory usage.
+Many companies publish their own builds of Java, and most of them are nearly identical. If you do not know what to pick, use [Eclipse Temurin](https://adoptium.net/temurin/releases/) for your Java version, or the Java that your launcher installs for you.
 
-[Chunk-Pregenerator - Curseforge](https://www.curseforge.com/minecraft/mc-mods/chunkpregenerator) >=1.4.6
+| Runtime | When to use it |
+| --- | --- |
+| [Eclipse Temurin](https://adoptium.net/temurin/releases/) | The default choice. Works with every mod that supports its Java version, and includes ZGC, G1GC, and Shenandoah. |
+| [Oracle GraalVM](#graalvm) | Replaces the Java compiler with its own. Can help servers and chunk generation. Does not support Shenandoah, and needs Java 25 for generational ZGC. |
+| [Red Hat Java 8](https://developers.redhat.com/products/openjdk/download) | The way to get Shenandoah on Java 8. Requires a free account. |
+| [Azul Prime](https://docs.azul.com/prime/prime-quick-start-tar) | Very fast because it uses [LLVM](https://llvm.org/), but it is Linux only and incompatible with most mods. |
+| IBM OpenJ9 | Uses less memory, but was over 30% slower at server chunk generation in older community tests. It needs completely different flags. |
 
-or
+## Launchers
 
-[Chunky - Curseforge](https://www.curseforge.com/minecraft/mc-mods/chunky-pregenerator-forge) >=1.16.5
+The launcher you use changes where you put your Java arguments. Most launchers also have their own memory setting. If yours does, delete `-Xmx8G -Xms8G` from the start of the flags and use that setting instead.
 
-[Chunky - Modrinth](https://modrinth.com/plugin/chunky) >=1.16.5
+### Prism Launcher
 
-<br>
+This is the launcher I recommend. Follow [Prism's Java settings guide](https://prismlauncher.org/wiki/help-pages/java-settings/) to set your Java version and arguments.
 
-***Note: All mods above have Forge/Fabric versions, most have versions for NeoForge now***
+### CurseForge
 
-<br>
+I do not recommend the CurseForge launcher for modded Minecraft, but you can set it up if you use it.
 
-Minecraft Version and Java Version
-======
+> [!IMPORTANT]
+> Set your Java `/bin/javaw.exe` path at every startup of Minecraft, not in CurseForge. The option for changing the Java version in CurseForge is for installing the Forge modloader. It is not the Java version that Minecraft will run with, even though CurseForge makes it sound that way.
 
-| **Minecraft Version** | **Java Version** |
-|---|---|
-| >= 1.20.5 |21|
-| >= 1.19.2 | 17, 19, 21. Depending on the modpack it may be beneficial to use Java 17 over Java 19 or 21. Java 21 has significant improvements over 20 is why 20 is not recommended and should be able to be dropped in place in any instance Java 20 can be used. |
-| > 1.16.5 | 17 |
-| = 1.16.5 | It is recommended to use Java 17 for Minecraft 1.16.5, however, in certain cases this may break some things, if you notice it is unplayable I recommend switching to Java 8. Although, some people may recommend going with Java 11/15/16 which should work with 1.16.5 it should have a better performance boost defaulting to Java 8. |
-| < 1.16.5 | 8. In some instances you may be able to use Java 17 such as GTNH. |
-| < 1.7.10 | You may need to use Java 7, for example 1.6.4 |
+### Modrinth App
 
-> Depending on your launcher you may be asked to use a different Java version. Curseforge and Prism will ask you to use Java 8 when you are on Minecraft 1.16.X, however, most 1.16.5 mods are compatible with Java 17.
+I do not currently recommend the [Modrinth App](https://modrinth.com/app) either, but it is included for anyone who uses it. It has no direct link that explains how to enter your Java arguments.
 
-<br>
+> [!NOTE]
+> From 26.1 onward, the official launcher already uses ZGC, compact object headers, string deduplication, and `AlwaysPreTouch`. [Mojang notes](https://www.minecraft.net/en-us/article/minecraft-26-1-snapshot-2) that third-party launchers may not apply these changes, so check yours.
 
-Java Runtime Differences
-======
+## Memory Allocation
 
-There are many different Java Runtime's and people who own these Runtimes. There are quite a few which are almost identical, as a result of this quite a few different ones have been skipped as they do not provide any substantial differences between them which would result in a meaningful difference.
+`-Xms` sets the minimum memory and `-Xmx` sets the maximum. Sizes are in megabytes (`-Xms4096M`) or gigabytes (`-Xmx8G`). [Set both to the same value](https://dzone.com/articles/benefits-of-setting-initial-and-maximum-memory-siz), unless you are low on memory and Minecraft takes up almost all of it. In that case, set the minimum lower.
 
-The most popular companies/people behind the different Runtimes are: Adoptium, Amazon, Azul, IBM, Intel, Microsoft, Oracle, and Red Hat.
+- **Most modded clients** run best with 6 to 16 GB. The right amount depends on the version and the mods, so test it.
+- **ZGC needs more than G1GC.** One player [measured](https://github.com/FTBTeam/FTB-App/issues/1334) a large pack needing 10 to 12 GB on ZGC to match 8 GB on G1GC.
+- **Too little memory** causes constant garbage collection and can crash the game.
+- **Too much memory** makes G1GC pauses longer. ZGC pauses do not grow with memory.
 
-The most notable differences between these different Java Runtimes are as follows:
+Watch your system monitor and [`/sparkc gcmonitor`](https://spark.lucko.me/docs/Command-Usage#spark-gcmonitor) while you play. Long pauses mean that the allocation is too high for G1GC. Frequent collections with a low memory warning mean that it is too low.
 
+> [!WARNING]
+> With G1GC or Shenandoah, stay below 32 GB. At 32 GB, Java turns off [compressed OOPs](https://www.baeldung.com/jvm-compressed-oops), which costs performance. ZGC never uses compressed OOPs, so this limit does not apply to it.
 
-- **Oracle GraalVM** - Comes with a more aggressive Java compiler and ZGC - This is currently the most recommended JVE for performance
+> [!TIP]
+> Hosting your world on a separate server, for both vanilla and modded, takes load off your client. Oracle has a permanent free tier, which is not the same as its free trial. This [video](https://www.youtube.com/watch?v=RyC-m725uTs) shows how to set it up.
 
-- **Intel's Clear Linux OpenJDK** - Uses the same code as many other OpenJDKs which makes it highly compatible. The build process itself and the dependencies are [optimized for newer CPUs](https://www.phoronix.com/review/zen4-clear-linux/2). You can get it from Clear Linux's repositories via `swupd`, from [Distrobox](https://github.com/89luca89/distrobox), or from [Docker](https://hub.docker.com/r/clearlinux/openjdk). It is important to note that in order to use this you must currently use the Java 17 release, and that Java 18 [reverts some of the performance enhancements](https://github.com/clearlinux-pkgs/openjdk/commit/14202e83f919643031cfb7a6318b067310be90f1).
+## Garbage Collection
 
-- **Azul's Prime OpenJDK** - *Very* fast since it hooks into [LLVM](https://llvm.org/), but its currently incompatible with most mods and is linux-only. You can get it from [Azul Prime's docs](https://docs.azul.com/prime/prime-quick-start-tar)
+Garbage collection is what causes most Java stutters, so the collector matters more than any other flag in this guide. Pick one.
 
-- **Red Hat Java 8** - Has the Shenandoah garbage collector. It's gated behind a free email signup at [Redhat](https://developers.redhat.com/products/openjdk/download)
+| Collector | Best for | Downsides |
+| --- | --- | --- |
+| [ZGC](#zgc) | Java 21 and newer, on clients and servers with memory and CPU cores to spare | Uses more memory and CPU threads |
+| [G1GC](#g1gc) | Java 8 to 20, and any system that is short on memory or cores | Longer pauses |
+| [Shenandoah](#shenandoah) | An alternative to ZGC with similarly short pauses | Not in Oracle builds or GraalVM |
 
-- **IBM's OpenJ9** - *Substantially* slower in Minecraft, and uses totally different flags than any other Java build, but it does consume less memory than OpenJDK-based runtimes. See [Frequently Asked Questions](#frequently-asked-questions), and [this Gist for low memory consumption flags](https://gist.github.com/FluffyFoxUwU/69f8f156feefae3d826ad0d15c694002).
+### Why ZGC is recommended on Java 25
 
-<br>
+Mojang [switched the game's default](https://www.minecraft.net/en-us/article/minecraft-26-1-snapshot-2) from G1GC to ZGC in 26.1, and says to expect a more stable framerate with generational ZGC. Its pauses are also far shorter than G1GC's, and those pauses are what you notice as stutters.
 
-
-If you dont know what to pick, I recommend GraalVM for the newest version of Minecraft using Java 17, or GraalVM EE using Java 8 (see below) or the latest [Adoptium Java 17 JRE](https://adoptium.net/)
-
-Couleur maintains a good running list of [JREs](https://rentry.co/JREs) (Note: This may be a little outdated now)
-
-<br>
-
-Launchers
-======
-It is important to note that the launcher you use may influence the behavior of how you input your java arguments/flags.
-
-> It is recommended to not use Curseforge's Modded Minecraft launcher, if you choose to do so, know you need to set your Java `/bin/javaw.exe` path at every startup of Minecraft, not Curseforge. The option for changing the Java version in Curseforge is for installing the Forge modloader and not the actual Java version Minecraft will run with (yes, Curseforge made it sound confusing).
-
-[Prism Launcher](https://prismlauncher.org/wiki/help-pages/java-settings/)
-
-[Modrinth Launcher](https://modrinth.com/app)
-
-> I do not currently recommend Modrinth's launcher, however, I have included it anyways (they do not have a direct link on how to input your java arguments/flags)
-
-[ATLauncher](https://atlauncher.com/help/extra-arguments)
-
-Depending on your launcher, you may also have to edit the available copy-paste ready flags. Typically, the only thing you need to modify is removing the `-Xmx8G -Xms8G` at the start. This is because the launcher already has a way to set the memory allocation and you should use that instead.
-
-<br>
-
-Memory Allocation
-======
-Minimum and maximum (`-Xms` and `-Xmx`) memory should be set to the same value, as [explained](https://dzone.com/articles/benefits-of-setting-initial-and-maximum-memory-siz)
-
-**One exception:** if you are on a low-memory system, and Minecraft takes up almost all your RAM, set your minimum memory below your maximum memory to conserve as much as possible.
-
-Sizes are set in megabytes (`-Xms4096M`) or gigabytes (`-Xmx8G`)
-
-Allocating too much memory can break garbage collection or just slow Minecraft down, even if you have plenty to spare.
-
-Allocating too little can also slow down or break the game.
-
-Keep a close eye on the Window's Task manager (or your DE's system monitor) as Minecraft is running, and allocate only as much as it needs (which is usually less than 8GB but can be more for larger modpacks! As a client I recommend <16GB in most situations). [`/sparkc gcmonitor`](https://spark.lucko.me/docs/Command-Usage#spark-gcmonitor) will tell you if your allocation is too high (the pauses will be too long) or too low (frequent garbage collection with a low memory warning in the notification).
-
-*You should also only ever allocate >=32GB of ram when you are on a server. Once you enable 32GB of memory you disable [compressed OOPs](https://www.baeldung.com/jvm-compressed-oops) which will impact performance. It is possible to enable OOPs when using >=32GB, however, it will still negatively impact performance*
-
-*Many people are still under the belief that you should only use 4-8GB of memory, this is not true and has not been true for a very long time. Most modded packs perform best when using 6-16GB of memory client-side. It is also possible, depending on the version and if there are mods, and how many mods, that you need less or even more than this 6-16GB range. I highly recommend testing this yourself and seeing what performs best as there is a large amount of variables to consider.*
-
-> Note: I highly recommend hosting both vanilla and modded on a server. Hosting on a server will reduce client stress and will increase overall performance. If you are looking for a free option, Oracle offers a permanent always free-tier (which should not be confused with the free trial) you can find a good guide how to setup an Oracle server with this [Youtube video](https://www.youtube.com/watch?v=RyC-m725uTs)
-
-<br>
-
-Base Java (>8) Flags
-======
-
-These flags run with any Java 11+ Environment. They work on both servers and clients:
-
-(**You *must* add garbage collection flags to these java arguments. These arguments only act as a base to append further flags to.**)
-
-
-```-XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3```
-
-<br>
-
-Base Java 8 Flags
-======
-
-These flags run with any Java 8 Environment, they work on both servers and clients:
-
-These flags will work with OpenJDK8, along with Shenandoh GC, or G1GC:
-
-```-XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+ParallelRefProcEnabled -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:+PerfDisableSharedMem -XX:+AggressiveOpts -XX:+UseFastAccessorMethods -XX:MaxInlineLevel=15 -XX:MaxVectorSize=32 -XX:+UseCompressedOops -XX:ThreadPriorityPolicy=1 -XX:+UseNUMA -XX:+UseDynamicNumberOfGCThreads -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=350M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseFPUForSpilling -Dgraal.CompilerConfiguration=community```
-
-x86 Java 8 users (aka most Java 8 users) can add these additional arguments:
-
-```-XX:+UseXMMForArrayCopy```
-
-<br>
-
-Garbage Collection
-======
-
-**Garbage collection flags must be added to Minecraft servers and clients**, as the default pauses/stutters to stop and collect garbage manifest on the client and lag on servers. Use the `/sparkc gcmonitor` command with the [Spark](https://www.curseforge.com/minecraft/mc-mods/spark) mod to observe stutters in-game. *Any* old generation pauses are bad, and young generation G1GC collections should be infrequent, but short enough to be not noticeable.
-
-Pick one set of flags. ~~I recommend **Shenandoah on clients**, **ZGC on powerful Java 17 servers**, and **G1GC on Graal** or on servers/clients with less RAM and fewer cores:~~
-
-<br>
+> [!NOTE]
+> ZGC makes frame times and tick times more even. It does not raise average FPS, and it can lower it on CPUs with few cores. I have not found a careful client benchmark for Java 25. Test both ZGC and G1GC on your own pack if you want to be sure.
 
 ### ZGC
 
-ZGC is great for high memory and high core count servers. It has no server throughput hit which can be significantly measured, and does not stutter. However, it requires more RAM and more cores than most other garbage collectors.
+ZGC does almost all of its work while the game keeps running, so its pauses are too short to notice. In exchange, it needs more memory and more CPU threads than G1GC.
 
-ZGC may cause a significant client FPS hit. See the "ZGC" benchmarks in the benchmarks folder. It's not available in Java 8, and much less performant in Java 11 than in Java 17.
+Generational ZGC collects new objects separately from old ones, which suits Minecraft because it creates a lot of short-lived objects. How to turn it on depends on the Java version.
 
-`-XX:+UseZGC -XX:AllocatePrefetchStyle=1 -XX:-ZProactive` enables it, but allocate more RAM and more `ConcGCThreads` than you normally would for other garbage collectors.
+| Java version | Flags |
+| --- | --- |
+| 25 | `-XX:+UseZGC`, which is always generational |
+| 21 to 23 | `-XX:+UseZGC -XX:+ZGenerational` |
+| 17 to 20 | `-XX:+UseZGC`, which is never generational. Prefer G1GC. |
 
-> Note: ZGC does not like AllocatePrefetchStyle=3, hence setting it to 1 overrides the previous entry which has already been done in these flags for you.
+**Java 25**
+
+```text
+-Xmx8G -Xms8G -XX:+UseZGC -XX:+UseCompactObjectHeaders -XX:+AlwaysPreTouch -XX:+UseStringDeduplication
+```
+
+**Java 21 to 23**
+
+```text
+-Xmx8G -Xms8G -XX:+UseZGC -XX:+ZGenerational -XX:+AlwaysPreTouch -XX:+UseStringDeduplication
+```
 
 <details>
-    <summary>If we were to use Java >8 with only ZGC it would look like this</summary>
+<summary>Java 25 with the extra base flags</summary>
 
-```-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseZGC -XX:AllocatePrefetchStyle=1 -XX:-ZProactive```
+These add the [base flags](#base-flags) from older versions of this guide. They start on Java 25, but have not been benchmarked on it yet.
+
+```text
+-Xmx8G -Xms8G -XX:+UseZGC -XX:+UseCompactObjectHeaders -XX:+UseStringDeduplication -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:-ZProactive
+```
 
 </details>
 
-<br>
+<details>
+<summary>Java 17 to 20, not generational</summary>
+
+```text
+-Xmx8G -Xms8G -XX:+UseZGC -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:-ZProactive
+```
+
+</details>
+
+> [!TIP]
+> Do not add G1GC flags to ZGC. ZGC tunes itself, and flags that start with `G1` do nothing for it. ZGC also works badly with `-XX:AllocatePrefetchStyle=3`, so leave that out.
+
+### G1GC
+
+G1GC is the default collector in Java and the best choice for Java 8 to 20. These flags are based on [Aikar's flags](https://aikar.co/2018/07/02/tuning-the-jvm-g1gc-garbage-collector-flags-for-minecraft/), which run well on clients but have two problems there. They set `G1NewSizePercent` so high that it effectively [limits](https://docs.oracle.com/en/java/javase/25/gctuning/garbage-first-g1-garbage-collector1.html) what `MaxGCPauseMillis` can do, which causes long stutters on some clients. They also collect old objects too often, since a client creates far fewer of them than a populated server.
+
+> [!NOTE]
+> Java 25 does not start with `-XX:G1ConcRSHotCardLimit` or `-XX:G1ConcRefinementServiceIntervalMillis`. The Java 25 blocks leave them out. Java 21 to 23 ignore both and print a warning.
+
+#### Client G1GC
+
+Shorter and more frequent pauses than Aikar's flags, with less work on old objects.
+
+**Java 25**
+
+```text
+-Xmx8G -Xms8G -XX:+UseCompactObjectHeaders -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseG1GC -XX:MaxGCPauseMillis=37 -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=3 -XX:G1HeapWastePercent=20 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:GCTimeRatio=99
+```
+
+<details>
+<summary>Java 11 to 23</summary>
+
+```text
+-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseG1GC -XX:MaxGCPauseMillis=37 -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=3 -XX:G1HeapWastePercent=20 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:GCTimeRatio=99
+```
+
+</details>
+
+<details>
+<summary>Java 8</summary>
+
+```text
+-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+ParallelRefProcEnabled -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:+PerfDisableSharedMem -XX:+AggressiveOpts -XX:+UseFastAccessorMethods -XX:MaxInlineLevel=15 -XX:MaxVectorSize=32 -XX:+UseCompressedOops -XX:ThreadPriorityPolicy=1 -XX:+UseNUMA -XX:+UseDynamicNumberOfGCThreads -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=350M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseFPUForSpilling -Dgraal.CompilerConfiguration=community -XX:+UseG1GC -XX:MaxGCPauseMillis=37 -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=3 -XX:G1HeapWastePercent=20 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:GCTimeRatio=99
+```
+
+</details>
+
+`G1NewSizePercent` and `MaxGCPauseMillis` tune how often young collections happen and how long they take. If you see any old generation pauses, remove `G1HeapWastePercent`. To make mixed collections even less frequent, raise it and set `G1MixedGCCountTarget` to 2 or 1, which costs more memory.
+
+#### Server G1GC
+
+Servers can tolerate longer pauses, so these stay close to Aikar's values.
+
+**Java 25**
+
+```text
+-Xmx8G -Xms8G -XX:+UseCompactObjectHeaders -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseG1GC -XX:MaxGCPauseMillis=130 -XX:G1NewSizePercent=28 -XX:G1HeapRegionSize=16M -XX:G1ReservePercent=20 -XX:G1MixedGCCountTarget=3 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:SurvivorRatio=32 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0
+```
+
+<details>
+<summary>Java 11 to 23</summary>
+
+```text
+-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseG1GC -XX:MaxGCPauseMillis=130 -XX:G1NewSizePercent=28 -XX:G1HeapRegionSize=16M -XX:G1ReservePercent=20 -XX:G1MixedGCCountTarget=3 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:SurvivorRatio=32 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150
+```
+
+</details>
+
+<details>
+<summary>Java 8</summary>
+
+```text
+-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+ParallelRefProcEnabled -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:+PerfDisableSharedMem -XX:+AggressiveOpts -XX:+UseFastAccessorMethods -XX:MaxInlineLevel=15 -XX:MaxVectorSize=32 -XX:+UseCompressedOops -XX:ThreadPriorityPolicy=1 -XX:+UseNUMA -XX:+UseDynamicNumberOfGCThreads -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=350M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseFPUForSpilling -Dgraal.CompilerConfiguration=community -XX:+UseG1GC -XX:MaxGCPauseMillis=130 -XX:G1NewSizePercent=28 -XX:G1HeapRegionSize=16M -XX:G1ReservePercent=20 -XX:G1MixedGCCountTarget=3 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:SurvivorRatio=32 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150
+```
+
+</details>
+
+#### G1GC with shorter pauses
+
+The same flags work for clients and servers.
+
+> [!WARNING]
+> These need more memory and a faster CPU than the other G1GC flags.
+
+**Java 25**
+
+```text
+-Xmx8G -Xms8G -XX:+UseCompactObjectHeaders -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseG1GC -XX:MaxGCPauseMillis=20 -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=1 -XX:G1HeapWastePercent=30 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:GCTimeRatio=99
+```
+
+<details>
+<summary>Java 11 to 23</summary>
+
+```text
+-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseG1GC -XX:MaxGCPauseMillis=20 -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=1 -XX:G1HeapWastePercent=30 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:GCTimeRatio=99
+```
+
+</details>
+
+<details>
+<summary>Java 8</summary>
+
+```text
+-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+ParallelRefProcEnabled -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:+PerfDisableSharedMem -XX:+AggressiveOpts -XX:+UseFastAccessorMethods -XX:MaxInlineLevel=15 -XX:MaxVectorSize=32 -XX:+UseCompressedOops -XX:ThreadPriorityPolicy=1 -XX:+UseNUMA -XX:+UseDynamicNumberOfGCThreads -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=350M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseFPUForSpilling -Dgraal.CompilerConfiguration=community -XX:+UseG1GC -XX:MaxGCPauseMillis=20 -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=1 -XX:G1HeapWastePercent=30 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:GCTimeRatio=99
+```
+
+</details>
 
 ### Shenandoah
 
-Shenandoah performs well on clients, but may kill server throughput.
+Shenandoah has short pauses like ZGC. It performs well on clients. Older community tests showed it lowering server throughput, but those were done before the generational mode in Java 25.
 
-Enable it with `-XX:+UseShenandoahGC -XX:ShenandoahGCMode=iu -XX:ShenandoahGuaranteedGCInterval=1000000 -XX:AllocatePrefetchStyle=1`
+> [!IMPORTANT]
+> Oracle builds and GraalVM do not support Shenandoah. Use [Eclipse Temurin](https://adoptium.net/temurin/releases/). On Java 8, it is only in [Red Hat's build](https://developers.redhat.com/products/openjdk/download).
 
-See more tuning options [here](https://wiki.openjdk.org/display/shenandoah/Main). The "herustic" and "mode" options don't change much for me (except for "compact," which you should not use). Like ZGC, Shenandoah does not like AllocatePrefetchStyle=3.
+**Java 25**
 
-> Note: Shenandoah is not in Java 8. It's also not currently in any Oracle Java builds. If you are a Java 8 user, you must use Red Hat OpenJDK to use [Shenandoah](https://developers.redhat.com/products/openjdk/download)
+```text
+-Xmx8G -Xms8G -XX:+UseCompactObjectHeaders -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:+UseShenandoahGC -XX:ShenandoahGCMode=generational -XX:ShenandoahGuaranteedGCInterval=1000000 -XX:AllocatePrefetchStyle=1
+```
 
 <details>
-  <summary>Download sources</summary>
+<summary>Java 11 to 23</summary>
 
-- Adoptium Temurin: https://adoptium.net/temurin/releases/?version=17&os=any
-
-- Oracle OpenJDK: https://wiki.openjdk.org/display/shenandoah/Main
+```text
+-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:+UseShenandoahGC -XX:ShenandoahGCMode=iu -XX:ShenandoahGuaranteedGCInterval=1000000 -XX:AllocatePrefetchStyle=1
+```
 
 </details>
 
-<br>
+> [!NOTE]
+> Java 25 removed the older `iu` mode and does not start with it. It uses `generational` instead, which [stopped being experimental in Java 25](https://openjdk.org/jeps/521).
 
-<details>
-    <summary>If we were to use Java >8 with only Shenandoah it would look like this</summary>
-
-```-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseShenandoahGC -XX:ShenandoahGCMode=iu -XX:ShenandoahGuaranteedGCInterval=1000000 -XX:AllocatePrefetchStyle=1```
-
-</details>
-
-<br>
-
-### Client G1GC
-
-G1GC is the default garbage collector for all JREs, (and was previously the only available garbage collector for GraalVM). ~~and is the only available garbage collector for [GraalVM users](https://github.com/oracle/graal/issues/2149).~~
-
-Aikar's [famous Minecraft server G1GC arguments](https://aikar.co/2018/07/02/tuning-the-jvm-g1gc-garbage-collector-flags-for-minecraft/) run great on clients
-
-There are two caveats: they effectively [clamp](https://www.oracle.com/technical-resources/articles/java/g1gc.html) the `MaxGCPauseMillis` parameter by setting `G1NewSizePercent` so high, producing long stutters on some clients, and they collect oldgen garbage too aggressively (as the client produces *far* less than a populated server).
-
-These flags are similar to the aikar flags, but with shorter, more frequent pauses, less aggressive G1 mixed collection and more aggressive background collection: `-XX:+UseG1GC -XX:MaxGCPauseMillis=37 -XX:+PerfDisableSharedMem -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=3 -XX:G1HeapWastePercent=20 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:GCTimeRatio=99`
-
-> Note: If you are using Java 20, it does not need the `-XX:G1ConcRefinementServiceIntervalMillis=150` flag and will only print a warning with the flag
-
-`G1NewSizePercent` and `MaxGCPauseMillis` can be used to tune the frequency and duration of your young generation collections. `G1HeapWastePercent=18` should be removed if you are getting any old generation pauses on your setup. Alternatively, you can raise it and set `G1MixedGCCountTarget` to 2 or 1 to make mixed garbage collection even lazier, but will cost higher memory usage.
-
-<details>
-    <summary>If we were to use Java >8 with only G1GC, client, it would look like this</summary>
-
-```-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseG1GC -XX:MaxGCPauseMillis=37 -XX:+PerfDisableSharedMem -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=3 -XX:G1HeapWastePercent=20 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:GCTimeRatio=99```
-
-</details>
-
-<details>
-    <summary>If we were to use Java 8 with only G1GC, client, it would look like this</summary>
-
-```-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+ParallelRefProcEnabled -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:+PerfDisableSharedMem -XX:+AggressiveOpts -XX:+UseFastAccessorMethods -XX:MaxInlineLevel=15 -XX:MaxVectorSize=32 -XX:+UseCompressedOops -XX:ThreadPriorityPolicy=1 -XX:+UseNUMA -XX:+UseDynamicNumberOfGCThreads -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=350M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseFPUForSpilling -Dgraal.CompilerConfiguration=community -XX:+UseG1GC -XX:MaxGCPauseMillis=37 -XX:+PerfDisableSharedMem -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=3 -XX:G1HeapWastePercent=20 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:GCTimeRatio=99```
-
-</details>
-
-<br>
-
-### Server G1GC
-
-Longer pauses of garbage collection are more acceptable on servers. These flags are very close to the aikar defaults:
-
-`-XX:+UseG1GC -XX:MaxGCPauseMillis=130 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:G1NewSizePercent=28 -XX:G1HeapRegionSize=16M -XX:G1ReservePercent=20 -XX:G1MixedGCCountTarget=3 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:SurvivorRatio=32 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150`
-
-> Note: If you are using Java 20, it does not need the `-XX:G1ConcRefinementServiceIntervalMillis=150` flag and will only print a warning with the flag
-
-<details>
-    <summary>If we were to use Java >8 with only G1GC, server, it would look like this</summary>
-
-```-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseG1GC -XX:MaxGCPauseMillis=130 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:G1NewSizePercent=28 -XX:G1HeapRegionSize=16M -XX:G1ReservePercent=20 -XX:G1MixedGCCountTarget=3 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:SurvivorRatio=32 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150```
-
-</details>
-
-<details>
-    <summary>If we were to use Java 8 with only G1GC, server, it would look like this</summary>
-
-```-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+ParallelRefProcEnabled -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:+PerfDisableSharedMem -XX:+AggressiveOpts -XX:+UseFastAccessorMethods -XX:MaxInlineLevel=15 -XX:MaxVectorSize=32 -XX:+UseCompressedOops -XX:ThreadPriorityPolicy=1 -XX:+UseNUMA -XX:+UseDynamicNumberOfGCThreads -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=350M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseFPUForSpilling -Dgraal.CompilerConfiguration=community -XX:+UseG1GC -XX:MaxGCPauseMillis=130 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:G1NewSizePercent=28 -XX:G1HeapRegionSize=16M -XX:G1ReservePercent=20 -XX:G1MixedGCCountTarget=3 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:SurvivorRatio=32 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150```
-
-</details>
-
-<br>
-
-### More aggressive G1GC
-
-**Warning: In order to use these flags you will need a larger amount of memory as well as a better CPU.**
-
-`-XX:+UseG1GC -XX:MaxGCPauseMillis=20 -XX:+PerfDisableSharedMem -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=1 -XX:G1HeapWastePercent=30 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:GCTimeRatio=99`
-
-<details>
-    <summary>If we were to use Java >8 with only aggressive G1GC, client, it would look like this</summary>
-
-```-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseG1GC -XX:MaxGCPauseMillis=20 -XX:+PerfDisableSharedMem -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=1 -XX:G1HeapWastePercent=30 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:GCTimeRatio=99```
-
-</details>
-
-<details>
-    <summary>If we were to use Java 8 with only aggressive G1GC, client, it would look like this</summary>
-
-```-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+ParallelRefProcEnabled -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:+PerfDisableSharedMem -XX:+AggressiveOpts -XX:+UseFastAccessorMethods -XX:MaxInlineLevel=15 -XX:MaxVectorSize=32 -XX:+UseCompressedOops -XX:ThreadPriorityPolicy=1 -XX:+UseNUMA -XX:+UseDynamicNumberOfGCThreads -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=350M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseFPUForSpilling -Dgraal.CompilerConfiguration=community -XX:+UseG1GC -XX:MaxGCPauseMillis=20 -XX:+PerfDisableSharedMem -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=1 -XX:G1HeapWastePercent=30 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:GCTimeRatio=99```
-
-</details>
-
-<details>
-    <summary>If we were to use Java >8 with only aggressive G1GC, server, it would look like this</summary>
-
-```-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseG1GC -XX:MaxGCPauseMillis=20 -XX:+PerfDisableSharedMem -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=1 -XX:G1HeapWastePercent=30 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:GCTimeRatio=99```
-
-</details>
-
-<details>
-    <summary>If we were to use Java 8 with only aggressive G1GC, server, it would look like this</summary>
-
-```-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+ParallelRefProcEnabled -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:+PerfDisableSharedMem -XX:+AggressiveOpts -XX:+UseFastAccessorMethods -XX:MaxInlineLevel=15 -XX:MaxVectorSize=32 -XX:+UseCompressedOops -XX:ThreadPriorityPolicy=1 -XX:+UseNUMA -XX:+UseDynamicNumberOfGCThreads -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=350M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseFPUForSpilling -Dgraal.CompilerConfiguration=community -XX:+UseG1GC -XX:MaxGCPauseMillis=20 -XX:+PerfDisableSharedMem -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=1 -XX:G1HeapWastePercent=30 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:GCTimeRatio=99```
-
-</details>
-
-> Note: If you are using Java 20, it does not need the `-XX:G1ConcRefinementServiceIntervalMillis=150` flag and will only print a warning with the flag
-
-<br>
+The [OpenJDK wiki](https://wiki.openjdk.org/display/shenandoah/Main) lists more options. Changing the heuristics makes little difference, except for `compact`, which you should not use.
 
 ### Garbage Collection Threading
 
-`-XX:ConcGCThreads=[Some Number]` controls the [*maximum number*](https://github.com/openjdk/jdk/blob/dd34a4c28da73c798e021c7473ac57ead56c9903/src/hotspot/share/gc/z/zHeuristics.cpp#L96-L104) of background threads the garbage collector is allowed to use, and defaults to the calculation `logical (hyperthreaded) cores / 4`. Recent versions of Java will [reduce the number of garbage collection threads, if needed](https://wiki.openjdk.org/display/zgc/Main#Main-SettingConcurrentGCThreads).
+`-XX:ConcGCThreads=[number]` sets the maximum number of background threads for the garbage collector. The default is about a quarter of your CPU's threads.
 
-In some cases (especially with ZGC or Shenandoh garbage collection) you want to increase this thread cap past the default. I recommend "2" on CPUs with 4 threads, and `[number of real cores - 2]` on most other CPUs, but you may need to change and test around with this parameter. If it's too low, garbage collection will not keep up with Minecraft, and the game will stutter and/or start eating large amounts of RAM and crash. If it's too high, it might slow the game down, especially if you are running Java 8.
+- **ZGC on Java 21 and newer** adjusts its own thread count, so leave this flag out.
+- **G1GC and Shenandoah** can benefit from more threads. Start with 2 on CPUs with 4 threads, and with your number of real cores minus 2 on most others.
 
-No other "threading" flags like `ParallelGCThreads` or `JVMCIThreads` are necessary, as they are enabled by default with good automatic settings in Java 8+.
+If the number is too low, garbage collection cannot keep up and the game stutters or runs out of memory. If it is too high, it takes CPU time away from the game. You do not need any other threading flags, such as `ParallelGCThreads`.
 
-<br>
+## GraalVM
 
-GraalVM
-======
+GraalVM is a version of Java from Oracle with a different compiler. In older community tests, client FPS gains were modest, while server work like chunk generation could be over 20% faster.
 
-> The terms Enterprise Edition (EE) and Community Edition (CE) are now deprecated from GraalVM with a rebranding from Oracle. In the past, you had to be a Oracle subscriber to use the Enterprise Edition which had the features we want or use the Community Edition, now the public version which is just GraalVM have these features for free to the public, the new versions also include ZGC which is recommended to use with GraalVM over using its G1GC collector
+> [!NOTE]
+> Those tests used older Java versions, and I have not found a Minecraft benchmark of Oracle GraalVM on Java 25. Start with Temurin, then try GraalVM and compare.
 
-<br>
+### GraalVM Downloads
 
-GraalVM is a new Java VM from Oracle that can improve the performance of (modded and vanilla) Minecraft. While client FPS gains are modest, server-side workloads like chunk generation can get a 20%+ boost.
+These links do not need an account. Some versions are also on the AUR and in Oracle Linux's repositories.
 
-<br>
+| System | Java 25 | Java 21 | Java 17 |
+| --- | --- | --- | --- |
+| Windows x64 | [zip](https://download.oracle.com/graalvm/25/latest/graalvm-jdk-25_windows-x64_bin.zip) | [zip](https://download.oracle.com/graalvm/21/latest/graalvm-jdk-21_windows-x64_bin.zip) | [zip](https://download.oracle.com/graalvm/17/archive/graalvm-jdk-17.0.12_windows-x64_bin.zip) |
+| Linux x64 | [tar.gz](https://download.oracle.com/graalvm/25/latest/graalvm-jdk-25_linux-x64_bin.tar.gz) | [tar.gz](https://download.oracle.com/graalvm/21/latest/graalvm-jdk-21_linux-x64_bin.tar.gz) | [tar.gz](https://download.oracle.com/graalvm/17/archive/graalvm-jdk-17.0.12_linux-x64_bin.tar.gz) |
+| Linux ARM64 | [tar.gz](https://download.oracle.com/graalvm/25/latest/graalvm-jdk-25_linux-aarch64_bin.tar.gz) | [tar.gz](https://download.oracle.com/graalvm/21/latest/graalvm-jdk-21_linux-aarch64_bin.tar.gz) | [tar.gz](https://download.oracle.com/graalvm/17/archive/graalvm-jdk-17.0.12_linux-aarch64_bin.tar.gz) |
+| macOS Apple Silicon | [tar.gz](https://download.oracle.com/graalvm/25/latest/graalvm-jdk-25_macos-aarch64_bin.tar.gz) | [tar.gz](https://download.oracle.com/graalvm/21/latest/graalvm-jdk-21_macos-aarch64_bin.tar.gz) | [tar.gz](https://download.oracle.com/graalvm/17/archive/graalvm-jdk-17.0.12_macos-aarch64_bin.tar.gz) |
+| macOS Intel | [tar.gz](https://download.oracle.com/graalvm/25/latest/graalvm-jdk-25_macos-x64_bin.tar.gz) (25.0.1) | [tar.gz](https://download.oracle.com/graalvm/21/latest/graalvm-jdk-21_macos-x64_bin.tar.gz) | [tar.gz](https://download.oracle.com/graalvm/17/archive/graalvm-jdk-17.0.12_macos-x64_bin.tar.gz) |
 
-Download it from these direct links from Oracle:
-
-Select GraalVM versions are also available on the AUR and on Oracle Linux's repositories
-
-*Most up-to-date downloads, no account needed*
-
-> Note: If you are using Java >20, it does not need the `-XX:G1ConcRefinementServiceIntervalMillis=150` flag and will only print a warning with the flag
-
-> I highly recommend using GraalVM Java 21 with generational ZGC where possible as of 1.20.5. In older versions if the modpack is not explicitly compatible with Java 21 then fallback to previous recommendations. GraalVM Java 21 uses generational ZGC and does have a large performance boost. GraalVM Java 21 with generational ZGC in-use is the current best recommendation as of 1.20.5 for both server and client.
+> [!NOTE]
+> The Java 25 build for Intel Macs is stuck on 25.0.1, because [GraalVM dropped support for them](https://www.graalvm.org/release-notes/JDK_25/). The Java 17 links point to 17.0.12, since newer Java 17 builds are not available at these public links.
 
 <details>
-  <summary>Java 21</summary>
+<summary>Java 11 and Java 8, Oracle account needed</summary>
 
-- Windows AMD64 (64-bit): https://download.oracle.com/graalvm/21/latest/graalvm-jdk-21_windows-x64_bin.zip
+These are Enterprise Edition builds from before Oracle merged the editions. Other versions are on [Oracle's GraalVM page](https://www.oracle.com/downloads/graalvm-downloads.html).
 
-- Linux AMD64 (64-bit): https://download.oracle.com/graalvm/21/latest/graalvm-jdk-21_linux-x64_bin.tar.gz
+| System | Java 11 | Java 8 |
+| --- | --- | --- |
+| Windows x64 | [zip](https://download.oracle.com/otn/utilities_drivers/oracle-labs/graalvm-ee-java11-windows-amd64-22.3.3.zip) | [zip](https://download.oracle.com/otn/utilities_drivers/oracle-labs/graalvm-ee-java8-windows-amd64-21.3.7.zip) |
+| Linux x64 | [tar.gz](https://download.oracle.com/otn/utilities_drivers/oracle-labs/graalvm-ee-java11-linux-amd64-22.3.3.tar.gz) | [tar.gz](https://download.oracle.com/otn/utilities_drivers/oracle-labs/graalvm-ee-java8-linux-amd64-21.3.7.tar.gz) |
+| Linux ARM64 | [tar.gz](https://download.oracle.com/otn/utilities_drivers/oracle-labs/graalvm-ee-java11-linux-aarch64-22.3.3.tar.gz) | |
+| macOS Intel | [tar.gz](https://download.oracle.com/otn/utilities_drivers/oracle-labs/graalvm-ee-java11-darwin-amd64-22.3.3.tar.gz) | [tar.gz](https://download.oracle.com/otn/utilities_drivers/oracle-labs/graalvm-ee-java8-darwin-amd64-21.3.7.tar.gz) |
 
-- Linux AARCH64 (ARM 64-bit): https://download.oracle.com/graalvm/21/latest/graalvm-jdk-21_linux-aarch64_bin.tar.gz
+</details>
 
-- Mac AMD64 (64-bit): https://download.oracle.com/graalvm/21/latest/graalvm-jdk-21_macos-x64_bin.tar.gz
+### Installing GraalVM
 
-- Mac AARCH64 (ARM 64-bit): https://download.oracle.com/graalvm/21/latest/graalvm-jdk-21_macos-aarch64_bin.tar.gz
+These downloads are archives, not installers.
+
+1. Extract the archive.
+2. In your launcher, set the Java path to `javaw.exe` in the extracted `bin` folder. `java.exe` also works, but opens an extra console window.
+3. For a server, replace `java` in your start script with the full path to GraalVM's `java`, in quotes.
+
+You can also install it system-wide with [Oracle's guide](https://www.graalvm.org/latest/docs/getting-started/).
+
+### GraalVM Java Arguments
+
+Take a block above for your Java version and add these to the end.
+
+> [!IMPORTANT]
+> Do not combine GraalVM 21 with generational ZGC. Java then turns GraalVM's compiler off and falls back to the standard one, so you lose the reason to use GraalVM. It prints `Setting EnableJVMCI to false` when this happens. On GraalVM 21, use G1GC. On GraalVM 25, generational ZGC works.
+
+| Java version | Flags to add |
+| --- | --- |
+| 25 | `-XX:+EagerJVMCI -Djdk.graal.TuneInlinerExploration=1 -Djdk.graal.CompilerConfiguration=enterprise` |
+| 11 to 23 | `-XX:+EagerJVMCI -Dgraal.TuneInlinerExploration=1 -Dgraal.CompilerConfiguration=enterprise` |
+
+**Java 25 with ZGC**
+
+```text
+-Xmx8G -Xms8G -XX:+UseZGC -XX:+UseCompactObjectHeaders -XX:+AlwaysPreTouch -XX:+UseStringDeduplication -XX:+EagerJVMCI -Djdk.graal.TuneInlinerExploration=1 -Djdk.graal.CompilerConfiguration=enterprise
+```
+
+> [!NOTE]
+> Java 25 still accepts the old `-Dgraal.` prefix, but prints a deprecation warning. Use `-Djdk.graal.` instead.
+
+<details>
+<summary>Java 8 (Enterprise Edition)</summary>
+
+If you use shaders, change `-Dgraal.VectorizeSIMD=true` to `false`. This version has a [bug that makes entities invisible](https://github.com/oracle/graal/issues/4849) with Optifine, Iris, and Oculus.
+
+```text
+-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+ParallelRefProcEnabled -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:+AggressiveOpts -XX:+UseFastAccessorMethods -XX:AllocatePrefetchStyle=1 -XX:ThreadPriorityPolicy=1 -XX:+UseNUMA -XX:+UseDynamicNumberOfGCThreads -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=350M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseFPUForSpilling -XX:+EnableJVMCI -XX:+UseJVMCICompiler -XX:+EagerJVMCI -Dgraal.TuneInlinerExploration=1 -Dgraal.CompilerConfiguration=enterprise -Dgraal.UsePriorityInlining=true -Dgraal.Vectorization=true -Dgraal.OptDuplication=true -Dgraal.DetectInvertedLoopsAsCounted=true -Dgraal.LoopInversion=true -Dgraal.VectorizeHashes=true -Dgraal.EnterprisePartialUnroll=true -Dgraal.VectorizeSIMD=true -Dgraal.StripMineNonCountedLoops=true -Dgraal.SpeculativeGuardMovement=true -Dgraal.InfeasiblePathCorrelation=true
+```
+
+</details>
+
+### GraalVM Mod Compatibility
+
+GraalVM 22.3.0 fixed all known Minecraft compatibility bugs, so the Java 11 and newer downloads above are not affected by them. Java 8 versions have two known problems.
+
+- `VectorizeSIMD` makes entities invisible with some shader mods, as described above.
+- Constellations do not render correctly in Astral Sorcery on 1.16.5. See [the issue](https://github.com/HellFirePvP/AstralSorcery/issues/1963).
+
+If you can trace another mod problem to GraalVM, please open a GitHub issue. You can usually work around it by turning off major `graal` options. You can also find the broken function with `-Dgraal.PrintCompilation=true` and exclude it with `-Dgraal.GraalCompileOnly=~...`. On Java 25, use the `-Djdk.graal.` prefix for both.
+
+## Base Flags
+
+These are general flags that do not depend on the garbage collector. The G1GC and Shenandoah blocks above already include them, so you only need this section if you are building your own set.
+
+> [!NOTE]
+> Always add garbage collector flags to these. Several of them tune Java's standard compiler, so they do nothing on GraalVM.
+
+<details>
+<summary>Java 11 and newer</summary>
+
+```text
+-XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1
+```
 
 </details>
 
 <details>
-  <summary>Java 20</summary>
+<summary>Java 8</summary>
 
-- Windows AMD64 (64-bit): https://download.oracle.com/graalvm/20/latest/graalvm-jdk-20_windows-x64_bin.zip
+```text
+-XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+ParallelRefProcEnabled -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:+PerfDisableSharedMem -XX:+AggressiveOpts -XX:+UseFastAccessorMethods -XX:MaxInlineLevel=15 -XX:MaxVectorSize=32 -XX:+UseCompressedOops -XX:ThreadPriorityPolicy=1 -XX:+UseNUMA -XX:+UseDynamicNumberOfGCThreads -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=350M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseFPUForSpilling -Dgraal.CompilerConfiguration=community
+```
 
-- Linux AMD64 (64-bit): https://download.oracle.com/graalvm/20/latest/graalvm-jdk-20_linux-x64_bin.tar.gz
+On x86 CPUs, which is almost everyone on Java 8, you can also add `-XX:+UseXMMForArrayCopy`.
 
-- Linux AARCH64 (ARM 64-bit): https://download.oracle.com/graalvm/20/latest/graalvm-jdk-20_linux-aarch64_bin.tar.gz
+</details>
 
-- Mac AMD64 (64-bit): https://download.oracle.com/graalvm/20/latest/graalvm-jdk-20_macos-x64_bin.tar.gz
+## Finding Lag and Performance Mods
 
-- Mac AARCH64 (ARM 64-bit): https://download.oracle.com/graalvm/20/latest/graalvm-jdk-20_macos-aarch64_bin.tar.gz
+Java arguments cannot fix lag that is caused by mods. These tools show you where it comes from.
+
+| Mod | Minecraft versions | Links |
+| --- | --- | --- |
+| Spark | 1.12.2 and newer | [CurseForge](https://www.curseforge.com/minecraft/mc-mods/spark), [Modrinth](https://modrinth.com/mod/spark) |
+| Observable, a newer take on LagGoggles | 1.16.5 to 1.21.4 | [CurseForge](https://www.curseforge.com/minecraft/mc-mods/observable), [Modrinth](https://modrinth.com/mod/observable) |
+| LagGoggles | 1.10.2 and 1.12.2 | [CurseForge](https://www.curseforge.com/minecraft/mc-mods/laggoggles) |
+
+### Pregenerating your world
+
+Generating chunks is some of the heaviest work that Minecraft does. Generating the world ahead of time greatly helps with memory usage and stutters while exploring.
+
+- [Chunky on CurseForge](https://www.curseforge.com/minecraft/mc-mods/chunky-pregenerator-forge) or [Modrinth](https://modrinth.com/plugin/chunky), for 1.16.5 and newer
+- [Chunk-Pregenerator on CurseForge](https://www.curseforge.com/minecraft/mc-mods/chunkpregenerator), for 1.4.6 and newer
+
+### Performance mods
+
+[UsefulMods](https://github.com/TheUsefulLists/UsefulMods) is a **fantastic** list of performance mods. There is no longer any reason to use Optifine, even on 1.7.10.
+
+| Loader | Rendering | Shaders |
+| --- | --- | --- |
+| Fabric | [Sodium](https://modrinth.com/mod/sodium) | [Iris](https://modrinth.com/mod/iris) |
+| NeoForge 1.21.1 and newer | [Sodium](https://modrinth.com/mod/sodium) | [Iris](https://modrinth.com/mod/iris) |
+| Forge 1.16.5 to 1.20.1 | [Embeddium](https://modrinth.com/mod/embeddium) | [Oculus](https://modrinth.com/mod/oculus) |
+
+> [!NOTE]
+> NeoForge was started by most of the original Forge team and is meant to replace Forge. For newer Minecraft versions, prefer NeoForge.
+
+## Other Performance Tips
+
+### Windows and general
+
+- Make sure that Minecraft uses your dedicated GPU if you have one. Check the F3 screen, and set it in **Windows Graphics Settings**, not in the AMD or Nvidia control panel.
+- On an older system or with little memory, close everything in the background, including Discord, game launchers, and your browser.
+- [Large pages](../Large%20Page%20files/README.md) can improve performance on both clients and servers.
+
+### Linux
+
+- Arch-based distributions like CachyOS and EndeavourOS are excellent for clients because of their wide hardware support.
+- [Oracle Linux](https://www.oracle.com/linux/) is a good choice for servers and has GraalVM in its package manager.
+- Wayland users can look at [Minecraft Wayland](https://github.com/Admicos/minecraft-wayland).
+- Custom kernels built with [linux-tkg](https://github.com/Frogging-Family/linux-tkg) let you pick performance patches. I have not tested whether they make a real difference.
+
+> [!NOTE]
+> Older versions of this guide recommended Clear Linux and its Java build. [Intel ended support for it in July 2025](https://www.theregister.com/2025/07/21/intel_clear_linux_dead/), so it no longer gets security updates. Move to another distribution if you still use it.
+
+## Frequently Asked Questions
+
+<details>
+<summary>Will these flags raise my FPS?</summary>
+
+Not by much. They reduce stutters from garbage collection and help servers. For FPS, up-to-date graphics drivers and [performance mods](#performance-mods) matter far more.
 
 </details>
 
 <details>
-  <summary>Java 17</summary>
+<summary>I do not have much memory. What should I change?</summary>
 
-- Windows AMD64 (64-bit): https://download.oracle.com/graalvm/17/latest/graalvm-jdk-17_windows-x64_bin.zip
-
-- Linux AMD64 (64-bit): https://download.oracle.com/graalvm/17/latest/graalvm-jdk-17_linux-x64_bin.tar.gz
-
-- Linux AARCH64 (ARM 64-bit): https://download.oracle.com/graalvm/17/latest/graalvm-jdk-17_linux-aarch64_bin.tar.gz
-
-- Mac AMD64 (64-bit): https://download.oracle.com/graalvm/17/latest/graalvm-jdk-17_macos-x64_bin.tar.gz
-
-- Mac AARCH64 (ARM 64-bit): https://download.oracle.com/graalvm/17/latest/graalvm-jdk-17_macos-aarch64_bin.tar.gz
-
-</details>
-
-<br>
-
-Unfortunately, I am no longer able to supply public free to download Java 11 and 8 links, however, you can look for current and archived versions of GraalVM on the current listing of [Oracle's website](https://www.oracle.com/downloads/graalvm-downloads.html) and on their [Java download page](https://www.oracle.com/java/technologies/downloads/#graalvmjava20).
-
-If you do have an Oracle account, you can use these links:
-
-*Most up-to-date Enterprise Edition downloads, account needed, these do not have ZGC*
-
-<details>
-  <summary>Java 11</summary>
-
-- Windows AMD64 (64-bit): https://download.oracle.com/otn/utilities_drivers/oracle-labs/graalvm-ee-java11-windows-amd64-22.3.3.zip
-
-- Linux AMD64 (64-bit): https://download.oracle.com/otn/utilities_drivers/oracle-labs/graalvm-ee-java11-linux-amd64-22.3.3.tar.gz
-
-- Linux AARCH64 (ARM 64-bit): https://download.oracle.com/otn/utilities_drivers/oracle-labs/graalvm-ee-java11-linux-aarch64-22.3.3.tar.gz
-
-- Mac AMD64 (64-bit): https://download.oracle.com/otn/utilities_drivers/oracle-labs/graalvm-ee-java11-darwin-amd64-22.3.3.tar.gz
+Use the [server G1GC flags](#server-g1gc) instead of ZGC. Then remove `-XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M`. On Java 25, keep `-XX:+UseCompactObjectHeaders`, since it lowers memory usage.
 
 </details>
 
 <details>
-  <summary>Java 8</summary>
+<summary>Java does not start and says "Unrecognized VM option". Why?</summary>
 
-- Windows AMD64 (64-bit): https://download.oracle.com/otn/utilities_drivers/oracle-labs/graalvm-ee-java8-windows-amd64-21.3.7.zip
-
-- Linux AMD64 (64-bit): https://download.oracle.com/otn/utilities_drivers/oracle-labs/graalvm-ee-java8-linux-amd64-21.3.7.tar.gz
-
-- Mac AMD64 (64-bit): https://download.oracle.com/otn/utilities_drivers/oracle-labs/graalvm-ee-java8-darwin-amd64-21.3.7.tar.gz
-
-</details>
-
-
-<br>
-
-These releases are not Java installers. You need to manually replace your launcher's version of Java, or use a Minecraft launcher that supports specifying your Java path. I recommend ATLauncher, Prism Launcher or GDLauncher. When specifying a java path, navigate to the "bin" folder in the GraalVM download and use `javaw.exe` or `java.exe` (`javaw.exe` is typically the most recommended as it will not have an additional console window/command prompt while `java.exe` will).
-
-Alternatively, you can install it system-wide by following [Oracle's guide](https://www.graalvm.org/latest/docs/getting-started/)
-
-<br>
-
-For servers, you need to replace the "java" command in your server start sh/bat file with the full path to Graalvm java, in quotes.
-
-<br>
-
-## GraalVM Java Arguments
-
-Be sure to set `-Dgraal.VectorizeSIMD` to `false` if you run shaders.
-Arguments for GraalVM 11, 17, & 20:
-
-```-XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:AllocatePrefetchStyle=3 -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:+EagerJVMCI -Dgraal.TuneInlinerExploration=1 -Dgraal.CompilerConfiguration=enterprise```
-
-**You must use G1GC or ZGC with these arguments.** GraalVM currently doesn't work with Shenandoah's garbage collector.
-
-<br>
-
-<details>
-    <summary>If we were to use Java >21 with GraalVM Java Arguments and Generational ZGC, it would look like this</summary>
-
-```-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseZGC -XX:AllocatePrefetchStyle=1 -XX:-ZProactive -XX:+UseZGC -XX:AllocatePrefetchStyle=1 -XX:-ZUncommit -XX:+ZGenerational```
-
-</details>
-
-<br>
-
-<details>
-    <summary>If we were to use Java >8 with GraalVM Java Arguments and ZGC, it would look like this</summary>
-
-```-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseZGC -XX:AllocatePrefetchStyle=1 -XX:-ZProactive -XX:+UseZGC -XX:AllocatePrefetchStyle=1 -XX:-ZProactive```
-
-</details>
-
-<br>
-
-<details>
-    <summary>If we were to use Java >8 with GraalVM Java Arguments and G1GC, it would look like this (Client)</summary>
-
-```-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseG1GC -XX:MaxGCPauseMillis=37 -XX:+PerfDisableSharedMem -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=3 -XX:G1HeapWastePercent=20 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:GCTimeRatio=99 -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:AllocatePrefetchStyle=3 -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:+EagerJVMCI -Dgraal.TuneInlinerExploration=1 -Dgraal.CompilerConfiguration=enterprise```
+One of your flags does not exist in your Java version. Use the block for your exact version, and check which Java your launcher really uses.
 
 </details>
 
 <details>
-    <summary>If we were to use Java >8 with GraalVM Java Arguments and G1GC, it would look like this (Server)</summary>
+<summary>Should I use IBM's OpenJ9 to save memory?</summary>
 
-```-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseG1GC -XX:MaxGCPauseMillis=130 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:G1NewSizePercent=28 -XX:G1HeapRegionSize=16M -XX:G1ReservePercent=20 -XX:G1MixedGCCountTarget=3 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:SurvivorRatio=32 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:AllocatePrefetchStyle=3 -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:+EagerJVMCI -Dgraal.TuneInlinerExploration=1 -Dgraal.CompilerConfiguration=enterprise```
+It does use less memory, but it was over 30% slower at server chunk generation in older community tests. If you know flags that make it competitive, please open a discussion on GitHub or tell me on [Discord](https://discord.gg/nptv2TwaD5).
 
 </details>
 
-<br>
-
-It is also possible to get Java 8 versions of GraalVM (EE) from the [21.X section on the Oracle site](https://www.oracle.com/downloads/graalvm-downloads.html), and use these arguments:
 <details>
-    <summary>If we were to use Java <=8 with GraalVM (EE's) Java Arguments, it would look like this</summary>
+<summary>How do I fix EXCEPTION_ACCESS_VIOLATION?</summary>
 
-```-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+ParallelRefProcEnabled -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:+AggressiveOpts -XX:+UseFastAccessorMethods -XX:AllocatePrefetchStyle=1 -XX:ThreadPriorityPolicy=1 -XX:+UseNUMA -XX:+UseDynamicNumberOfGCThreads -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=350M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseFPUForSpilling -XX:+EnableJVMCI -XX:+UseJVMCICompiler -XX:+EagerJVMCI -Dgraal.TuneInlinerExploration=1 -Dgraal.CompilerConfiguration=enterprise -Dgraal.UsePriorityInlining=true -Dgraal.Vectorization=true -Dgraal.OptDuplication=true -Dgraal.DetectInvertedLoopsAsCounted=true -Dgraal.LoopInversion=true -Dgraal.VectorizeHashes=true -Dgraal.EnterprisePartialUnroll=true -Dgraal.VectorizeSIMD=true -Dgraal.StripMineNonCountedLoops=true -Dgraal.SpeculativeGuardMovement=true -Dgraal.InfeasiblePathCorrelation=true```
+It has several possible causes. Try these in order.
+
+1. Make sure that Minecraft uses your dedicated graphics card if you have one.
+2. Update your graphics drivers and other drivers.
+3. Restart your computer and run only Minecraft.
+4. Reinstall Java.
+5. Reinstall Minecraft.
+6. On vanilla, try installing Forge or NeoForge, with or without mods. This is a rare case.
 
 </details>
 
-<br>
+## Flag Explanations
 
-## GraalVM Mod Compatibility
+To list every flag that your Java version supports, along with its default, run `java -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+PrintFlagsFinal -version`.
 
-> GraalVM 22.3.0 fixes all known Minecraft compatibility bugs
+### General flags
 
-If you run an older, Java 8-based version of GraalVM, there are some potential issues:
+- `-XX:+UseCompactObjectHeaders` makes every Java object smaller, which lowers memory usage. It needs Java 25 and is off by default there. See [JEP 519](https://openjdk.org/jeps/519).
+- `-XX:+AlwaysPreTouch` claims all of the memory at startup instead of during play. Startup takes slightly longer.
+- `-XX:+UseStringDeduplication` stores identical text only once. It was slower in older community tests, so the G1GC blocks leave it out. Mojang uses it together with ZGC from 26.1 onward, so the ZGC blocks include it.
+- `-XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions` only make other flags available.
+- `-XX:+DisableExplicitGC` ignores mods that ask Java to run garbage collection.
+- `-XX:+PerfDisableSharedMem` stops Java from writing statistics to a shared file, which can cause pauses when the disk is busy.
+- `-XX:+UseNUMA` helps on systems with several CPU sockets. Java turns it off by itself where it does not apply, so it makes little difference on a desktop. You can safely remove it on AMD Ryzen and Threadripper CPUs.
+- `-XX:+UseFastUnorderedTimeStamps` avoids system calls for reading the time. The effect depends on your system.
+- `-XX:+UseCriticalJavaThreadPriority` keeps garbage collector and compiler threads from interrupting Minecraft's threads.
+- `-XX:ThreadPriorityPolicy=1` allows a wider range of thread priorities. It needs root on Linux. GraalVM turns it on by default.
 
-- `VectorizeSIMD` turns entities invisible with shader mods like Optifine, Iris or Occulus, but only under certain conditions. This will be fixed in GraalVM EE 22.3.0. See: https://github.com/oracle/graal/issues/4849
-  - Be sure to set `-Dgraal.VectorizeSIMD` to `false` if you run shaders.
+### Compiler flags
 
-- GraalVM CE and EE both break constellation rendering in 1.16.5 Astral Sorcery. This is possibly related to the shader bug. See: https://github.com/HellFirePvP/AstralSorcery/issues/1963
+- `-XX:-DontCompileHugeMethods` allows very large methods to be compiled. Modded Minecraft has some of these.
+- `-XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000` let the compiler optimize larger methods. See [the bug report](https://bugs.java.com/bugdatabase/view_bug.do?bug_id=8058148).
+- `-XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M` reserve more space for compiled code. The last three must add up to the first. Modded Minecraft can hit the default limit of 240 MB.
+- `-XX:NmethodSweepActivity=1` keeps rarely used compiled code for longer.
+- `-XX:AllocatePrefetchStyle=3` generates one prefetch instruction per cache line, which can help newer CPUs with large caches. It [works badly with ZGC](https://github.com/openjdk/jdk/blob/bd90c4cfa63ba2de26f7482ed5d1704f9be9629f/src/hotspot/share/opto/macro.cpp#L1806).
+- `-Djdk.graal.TuneInlinerExploration=1`, or `-Dgraal.` before Java 25, makes GraalVM spend more time on inlining decisions.
+- Most other `graal` options are already on by default. They are listed as a safeguard in case something else turns them off.
+- Many Java 8 flags, such as `-XX:MaxInlineLevel=15 -XX:MaxVectorSize=32`, copy the defaults of Java 17.
 
-I have not observed any server-side bugs yet.
+### ZGC flags
 
-If you run into any other mod issues you can trace back to GraalVM, please create a Github issue. Generally, you can work around them by disabling major `dgraal` optimization flags, or by finding the right function with `Dgraal.PrintCompilation=true`, and working around it with `-Dgraal.GraalCompileOnly=~...` once you find the miscompiled function.
+- `-XX:+ZGenerational` turns on generational mode. Java 21 to 23 only. Java 25 is always generational and prints a warning if you add it.
+- `-XX:-ZProactive` turns off collections that ZGC would start when it is not yet necessary. Java 17 and newer.
+- `-XX:-ZUncommit` keeps ZGC from giving memory back to the system. It is not needed when `-Xms` and `-Xmx` are equal.
 
-<br>
+### G1GC flags
 
-Performance Mods
-======
+Aikar [explains](https://aikar.co/2018/07/02/tuning-the-jvm-g1gc-garbage-collector-flags-for-minecraft/) most of these in detail.
 
-This is a **fantastic** repo for finding performance mods: https://github.com/NordicGamerFE/usefulmods
+- `-XX:G1MixedGCCountTarget=3` sets how many collections the cleanup of old objects is spread over. The Minecraft client creates few old objects, so 3, 2, or even 1 is enough.
+- `-XX:G1HeapWastePercent=20` leaves old objects alone until they waste more than this share of memory, which avoids slower mixed collections. The idea is from [this post](https://www.reddit.com/r/Minecraft/comments/k9zb7m/tuning_jvm_gc_for_singleplayer/).
+- `-XX:G1RSetUpdatingPauseTimePercent=0` moves this work out of the pauses and into background threads.
+- `-XX:GCTimeRatio=99` aims to spend 1% of CPU time on garbage collection. The default is 12, which allows far more.
+- `-XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0` tune G1GC's background threads. These are still being [tested](https://research.spec.org/icpe_proceedings/2014/p111.pdf).
+- `-XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150` do the same on Java 8 to 20. Newer versions ignore them or do not start with them.
 
-There is no longer any use for Optifine, even in 1.7.10.
+### Flags under consideration
 
-For Forge/NeoForge use: [Embeddium](https://www.curseforge.com/minecraft/mc-mods/embeddium) + [Oculus](https://www.curseforge.com/minecraft/mc-mods/oculus) (shaders)
-
-For Fabric use: [Sodium](https://www.curseforge.com/minecraft/mc-mods/sodium) + [Iris](https://www.curseforge.com/minecraft/mc-mods/irisshaders) (shaders)
-
-<br>
-
-Linux
-======
-### Kernel
-When using Linux, other kernels may outperform the original/base kernels.
-
-An example of this is using the [linux-tkg](https://github.com/Frogging-Family/linux-tkg) build system which allows you to select certain optimization patches. However, it should be noted, the actual performance gain is not tested and in reality may not show any real gains.
-
-<br>
-
-NUMA
-======
-
-The flag `-XX:+UseNUMA` forces the enabling of NUMA.
-
-`-XX:+UseNUMA` can be safely removed from AMD Ryzen MCM and Threadripper CPUs. The NUMA flag ensures that CPUs are able to access RAM uniformly, however, with AMD Ryzen MCM and Threadripper CPUs the cores already perform memory access uniformly. Typically, this flag may not even be needed as the Java Virtual Machine should now automatically detect if NUMA is actually needed. AMD Ryzen MCM and Threadripper CPUs should automatically disable this flag, however, you may want to manually remove it.
-
-There may be slight increases or decreases in performance based upon the usage of this flag, however, with modern CPUs there should not be too much of a difference, as well as based upon RAM.
-
-<br>
-
-Other Performance Tips
-======
-
-- Run your Minecraft servers on the Clear Linux OS - It's by far the most optimized linux distribution out-of-the-box, and it has some other nice features (like a stateless config system). It also runs clients on AMD/Intel GPUs [quite well](https://web.archive.org/web/20220916090057/https://docs.01.org/clearlinux/latest/tutorials/multi-boot/dual-boot-win.html).
-
-- [Oracle Linux](https://www.oracle.com/linux/) is also a good choice for servers, since its reasonably well optimized out-of-the-box and has Graalvm available via the package manager.
-
-- For Linux clients, Arch-based distros like CachyOS or EndeavorOS are excellent, as they have wide support for most hardware.
-
-- Make sure the Minecraft client is using your dedicated GPU if you have one! Check the F3 tab, and force Minecraft to use it in the "**Windows Graphics Settings**", *not* the AMD/Nvidia control panel (as they don't seem to work well).
-
-- Minecraft client linux users should check out [Minecraft Wayland](https://github.com/Admicos/minecraft-wayland).
-
-- If you are running on an older system or have a low amount of memory, close everything in the background, including Discord, game launchers and your browser. Minecraft is resource intensive, and does not like other apps generating CPU interrupts or eating disk I/O, and memory.
-
-<br>
-
-Frequently Asked Questions
-======
-
-- Java arguments have the goal of improving server performance and client stuttering as a result of garbage collection, they do not have the intention of boosting client FPS. For that, running correct/up-to-date graphics drivers and performance mods is far more [important](https://github.com/NordicGamerFE/usefulmods)
-
-- This guide assumes you have a decent amount of spare RAM when running Minecraft. If your setup is RAM constrained, try removing the following arguments in particular: `-XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M`, and try the server G1GC arguments.
-
-- IBM's OpenJ9 does save RAM, as its reputation would suggest, but is over 30% slower at server chunkgen in my tests. If there are any flags that make it competitive with OpenJDK, please open a discussion on Github or contact my [Discord](https://discord.gg/nptv2TwaD5)
-
-- EXCEPTION_ACCESS_VIOLATION - This may be caused by a few different things
-  - Ensure Minecraft is using your dedicated graphics card if you have one
-  - Try updating graphics drivers and other drivers
-  - Try restarting your computer and only running Minecraft and see if it works
-  - Reinstall your Java Runtime Environment
-  - Try reinstalling Minecraft
-  - (Weird-edge case) If you are using only vanilla try installing Forge/NeoForge with or without mods and test
-
-<br>
-
-Flag Explanations
-======
-- Aikar G1GC flag [explanation](https://aikar.co/2018/07/02/tuning-the-jvm-g1gc-garbage-collector-flags-for-minecraft/)
-- `-XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions` simply unlock more flags to be used. These can be listed with the `-XX:+PrintFlagsFinal` and `-XX:+JVMCIPrintProperties` flags, see [Flag Dumps](Flag_Dumps)
-- `-XX:G1MixedGCCountTarget=3`: This is how many oldgen gc blocks to target in "mixed" gc. These mixed collections are much slower, and the Minecraft client doesn't generate oldgen very quickly, so we can lower this value to 3, 2, or even 1 for shorter GC pauses.
-- `-XX:+UseNUMA` enables optimizations for multisocket systems, if applicable. Not sure if this applies to MCM CPUs like Ryzen or Epyc, but its auto disabled if not applicable.
-- `-XX:-DontCompileHugeMethods` *Allows* huge methods to be compiled. Modded Minecraft has some of these, and we don't care about higher background compiler CPU usage.
-- `-XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000` Enable optimization of larger methods. See [here](https://bugs.java.com/bugdatabase/view_bug.do?bug_id=8058148)
-- `-XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M` reserves more space for compiled code. All sections must "add up" to `ReservedCodeCacheSize`. I have observed modded Minecraft run into the default 250 megabyte limit with `XX:+PrintCodeCache`, but even if its not filled, the larger size makes eviction of compiled code less aggressive.
-- `-XX:NmethodSweepActivity=1` (default 10) keeps "cold" code in the cache for a longer time. There is no risk of "filling up" the code cache either, as cold code is more aggressively removed as it fills up.
-- ~~`-XX:+UseStringDeduplication`~~ This is a popular option, but not used here, as it's benching slower. Maybe its useful on low memory systems?
-- `-XX:+UseFastUnorderedTimeStamps` Avoid system calls for getting the time. The impact of this will vary per system, but we aren't really concerned with logging timestamp accuracy.
-- `-XX:+UseCriticalJavaThreadPriority` *Nothing* should preempt the Minecraft threads. GC and Compiler threads can wait.
-- `-XX:ThreadPriorityPolicy=1` Use a wider range of thread priorities. Requires sudo on linux to work. Some JDKs (like Graal) enable this by default, but some don't.
-- `-XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150`: Optimizes G1GC's concurrent collection threads, still being [tested](https://research.spec.org/icpe_proceedings/2014/p111.pdf)
-- `-XX:G1RSetUpdatingPauseTimePercent=0`: We want *all* this work to be done in the G1GC concurrent threads, not the pauses.
-- `-XX:G1HeapWastePercent=18` Don't bother collecting from old gen until its above this percent. This avoids triggering slower "mixed" young generation GCs, which is fine since Minecraft (with sufficient memory) doesn't fill the old gen that fast. Idea from [here](https://www.reddit.com/r/Minecraft/comments/k9zb7m/tuning_jvm_gc_for_singleplayer/)
-- `-XX:GCTimeRatio=99` As a goal, 1% of CPU time should be spent on garbage collection. Default is 12, which seems way too low. The default for Java 8 was 99.
-- `-XX:AllocatePrefetchStyle=3` Generate one prefetch instruction per cache line. More aggressive prefetching is generally useful on newer CPUs with large caches. It seems to break ZGC. See [Github](https://github.com/openjdk/jdk/blob/bd90c4cfa63ba2de26f7482ed5d1704f9be9629f/src/hotspot/share/opto/macro.cpp#L1806)
-- `-Dgraal.LoopRotation=true` A non default optimization, will probably be default soon.
-- `-Dgraal.TuneInlinerExploration=1` Spend more time making inlining decisions. For Minecraft, we want the C2 compiler to be as slow and aggressive as possible.
-- Most other `-Dgraal` arguments are enabled by default, and are either there as a sanity check, for debugging or as a failsafe (if, for instance, someone unknowingly disables JVCMI with some other flag).
-- Many Java 8 flags (such as `-XX:MaxInlineLevel=15 -XX:MaxVectorSize=32`) are just copied from the Java 17 defaults. Others (like `+AggressiveOpts`) are only non-default in some older Java 8 builds.
-
-Flags Under Consideration:
-======
-- More aggressive inlining, via `-Dgraal.BaseTargetSpending=160` (default 120) in Graal and some other flags in OpenJDK. CPUs with larger caches might benefit from this.
-- OpenJDK flags which are disabled by default: `-XX:+AlignVector -XX:+OptoBundling -XX:+OptimizeFill -XX:+AlwaysCompileLoopMethods -XX:+EnableVectorAggressiveReboxing -XX:+EnableVectorSupport -XX:+OptoScheduling -XX:+UseCharacterCompareIntrinsics -XX:+UseCopySignIntrinsic -XX:+UseVectorStubs`
-- ~~`-Dgraal.LSRAOptimization=true`~~ seems to hurt performance
-- `-Dgraal.OptWriteMotion=true` and `graal.WriteableCodeCache=true`, which *do not* seem stable, but may be more stable in GraalVM 22.3.0
+- More inlining on GraalVM through `BaseTargetSpending=160`. CPUs with larger caches might benefit.
+- OpenJDK flags that are off by default: `-XX:+AlignVector -XX:+OptoBundling -XX:+OptimizeFill -XX:+AlwaysCompileLoopMethods -XX:+EnableVectorAggressiveReboxing -XX:+EnableVectorSupport -XX:+OptoScheduling -XX:+UseCharacterCompareIntrinsics -XX:+UseCopySignIntrinsic -XX:+UseVectorStubs`
 - Extreme `G1HeapWastePercent` values.
+- ~~`LSRAOptimization=true`~~ on GraalVM seems to hurt performance.
+- ~~`OptWriteMotion=true`~~ on GraalVM did not seem stable, and GraalVM for Java 25 does not start with it.
 
-<br>
+## Benchmarks
 
-Benchmarks
-======
-
-A modernized overhaul of benchmarking is in-progress
-
-<br>
-
-Too Long Didn't Read (TLDR)/Summary
-======
-
-Minecraft Version >= 1.20.5 = Java 21
-Minecraft Version <= 1.20.4 and >= 1.16.5 = Java 17
-Minecraft Version < 1.16.5 = Java 8
-
-Exceptions for Minecraft versions can be made, for example in the modpack GTNH you want to use Java 21
-
-If you do not know what Java version you are using, you are likely using a version of Java which only has the G1GC, in this case copy and paste the following into your JVM arguments for your client:
-
-<details>
-    <summary> >=Java 17</summary>
-
-```-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+UseNUMA -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=400M -XX:NonNMethodCodeHeapSize=12M -XX:ProfiledCodeHeapSize=194M -XX:NonProfiledCodeHeapSize=194M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseVectorCmov -XX:+PerfDisableSharedMem -XX:+UseFastUnorderedTimeStamps -XX:+UseCriticalJavaThreadPriority -XX:ThreadPriorityPolicy=1 -XX:AllocatePrefetchStyle=3 -XX:+UseG1GC -XX:MaxGCPauseMillis=37 -XX:+PerfDisableSharedMem -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=3 -XX:G1HeapWastePercent=20 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:GCTimeRatio=99```
-
-</details>
-
-<details>
-    <summary>Java 8</summary>
-
-```-Xmx8G -Xms8G -XX:+UnlockExperimentalVMOptions -XX:+UnlockDiagnosticVMOptions -XX:+AlwaysActAsServerClassMachine -XX:+ParallelRefProcEnabled -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:+PerfDisableSharedMem -XX:+AggressiveOpts -XX:+UseFastAccessorMethods -XX:MaxInlineLevel=15 -XX:MaxVectorSize=32 -XX:+UseCompressedOops -XX:ThreadPriorityPolicy=1 -XX:+UseNUMA -XX:+UseDynamicNumberOfGCThreads -XX:NmethodSweepActivity=1 -XX:ReservedCodeCacheSize=350M -XX:-DontCompileHugeMethods -XX:MaxNodeLimit=240000 -XX:NodeLimitFudgeFactor=8000 -XX:+UseFPUForSpilling -Dgraal.CompilerConfiguration=community -XX:+UseG1GC -XX:MaxGCPauseMillis=37 -XX:+PerfDisableSharedMem -XX:G1HeapRegionSize=16M -XX:G1NewSizePercent=23 -XX:G1ReservePercent=20 -XX:SurvivorRatio=32 -XX:G1MixedGCCountTarget=3 -XX:G1HeapWastePercent=20 -XX:InitiatingHeapOccupancyPercent=10 -XX:G1RSetUpdatingPauseTimePercent=0 -XX:MaxTenuringThreshold=1 -XX:G1SATBBufferEnqueueingThresholdPercent=30 -XX:G1ConcMarkStepDurationMillis=5.0 -XX:G1ConcRSHotCardLimit=16 -XX:G1ConcRefinementServiceIntervalMillis=150 -XX:GCTimeRatio=99```
-
-</details>
-
-If you do know if you are using a version of Java with ZGC, Shenandoah, or GraalVM support then you should check [ZGC](#zgc), [Shenandoah](#Shenandoah), or [GraalVM](#graalvm-enterprise-edition), chances are, however, you are likely not if you previously didn't know about it.
-
-
-> Note: See [Launchers](#launchers) and [Memory Allocation](#memory-allocation) for important information
-
-<br>
+New benchmarks for this guide are in progress. Until then, results are credited to the source they came from.
 
 ---
 
-### [Credits](./Sources_Credits.md)
+[Sources and credits](./Sources_Credits.md)
 
-<br>
-
-[Logo]: ../assets/Minecraft%20Performance%20Guide%20-%20Logo.png
 [Banner]: ../assets/Minecraft%20Performance%20Guide%20-%20Banner.png
